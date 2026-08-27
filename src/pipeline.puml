@@ -1,0 +1,50 @@
+@startuml
+top to bottom direction
+skinparam dpi 180
+skinparam linetype polyline
+
+' Data
+rectangle "application_train.csv" as app #f9d3d7ff
+rectangle "bureau.csv" as bur #f9d3d7ff
+rectangle "previous_application.csv" as prev #f9d3d7ff
+
+rectangle "Agg bureau\n(by SK_ID_CURR)" as agg_bur #F0F8FF
+rectangle "Agg prev_app\n(DAYS_DECISION < 0; by SK_ID_CURR)" as agg_prev #F0F8FF
+
+rectangle "MERGE (left join by SK_ID_CURR)" as merge #EAF3FF
+rectangle "FE: AGE_YEARS | EMP_YEARS | CREDIT_TO_INCOME" as fe #F3F0FF
+rectangle "SPLIT (Stratified)\nTrain | Val | Test" as split_box #FFEED6
+
+' Edges
+app  --> merge
+bur  --> agg_bur
+agg_bur  --> merge
+prev --> agg_prev   
+agg_prev --> merge
+merge --> fe
+fe --> split_box
+
+' Train lane
+package "TRAIN" {
+  rectangle "Fit: Imputer / Encoder / Scaler" as fit   #E8FFE8
+  rectangle "Transform (Train)"                as ttr   #E8FFE8
+  rectangle "Train models:\nLogistic | Tree | RF" as model #DFFFE0
+  rectangle "Choose threshold/params"          as thres #DFFFE0
+}
+split_box --> fit
+fit --> ttr
+ttr --> model
+model --> thres
+
+' Val / Test lane
+package "VAL / TEST" {
+  rectangle "Transform (using fitted)" as vtr #FFF6DF
+  rectangle "Predict"                  as pred #FFF6DF
+  rectangle "Evaluate:\nROC-AUC | PR-AUC | F1(1) | Recall@k" as metrics #FFE5CC
+}
+split_box --> vtr
+vtr --> pred
+pred --> metrics
+
+fit ..right..> vtr : use fitted params
+@enduml
